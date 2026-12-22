@@ -39,7 +39,7 @@ QColor good(const QWidget *widget)
 	return pick(widget, "#7fd18b", "#1d6b2c");
 }
 
-QString time(double seconds)
+QString stamp(double seconds)
 {
 	return QString::fromStdString(take::clock(seconds));
 }
@@ -125,7 +125,7 @@ void Lanes::add(const take::Reading &reading)
 	++count_;
 	length_ = reading.time;
 
-	// Long takes keep the same number of slots, so memory and drawing stay the same
+	// Long takes keep the same number of places, so memory and drawing stay the same
 	if (count_ / perSlot_ >= kMostSlots) {
 		for (Lane &lane : lanes_) {
 			std::vector<Slot> half;
@@ -170,8 +170,8 @@ void Lanes::paintEvent(QPaintEvent *)
 		return;
 	}
 
-	const double slots = std::max(1.0, static_cast<double>(count_) / perSlot_);
-	const double step = width() / std::max(slots, 60.0);
+	const double places = std::max(1.0, static_cast<double>(count_) / perSlot_);
+	const double step = width() / std::max(places, 60.0);
 	int y = 0;
 
 	for (const Lane &lane : lanes_) {
@@ -192,7 +192,7 @@ void Lanes::paintEvent(QPaintEvent *)
 				painter.fillRect(QRectF(x, strip.top(), step + 0.5, strip.height()), QColor(slot.color));
 				continue;
 			}
-			const double height = std::max(1.0, slot.level * (kLaneHeight - 6));
+			const double height = std::max(1.0, static_cast<double>(slot.level) * (kLaneHeight - 6));
 			QColor wave = slot.muted ? text : good(this);
 			if (slot.muted)
 				wave.setAlpha(110);
@@ -201,7 +201,7 @@ void Lanes::paintEvent(QPaintEvent *)
 
 		// Everything that is wrong gets a red frame around its time
 		const double end = std::max(length_, 0.5);
-		const double used = std::min<double>(width(), slots * step);
+		const double used = std::min<double>(width(), places * step);
 		for (const Finding &finding : findings_) {
 			const bool ofPicture = finding.who.empty();
 			if (ofPicture != lane.picture || (!ofPicture && finding.who != lane.name))
@@ -311,7 +311,7 @@ void Dock::begin()
 	list_->clear();
 	list_->show();
 	copy_->hide();
-	setVerdict("Watching", nullptr, time(0));
+	setVerdict("Watching", nullptr, stamp(0));
 }
 
 void Dock::list(const take::Judge &judge)
@@ -319,8 +319,8 @@ void Dock::list(const take::Judge &judge)
 	const auto &findings = judge.findings();
 	for (int i = 0; i < static_cast<int>(findings.size()); ++i) {
 		const Finding &finding = findings[i];
-		const QString span = finding.open ? tr_("Since").replace(QStringLiteral("%1"), time(finding.from))
-						  : time(finding.from) + QStringLiteral(" – ") + time(finding.to);
+		const QString span = finding.open ? tr_("Since").replace(QStringLiteral("%1"), stamp(finding.from))
+						  : stamp(finding.from) + QStringLiteral(" – ") + stamp(finding.to);
 		const QString text = span + QLatin1Char('\n') + describe(finding, tr_);
 
 		if (i >= list_->count())
@@ -344,7 +344,7 @@ void Dock::watch(const take::Reading &reading, const take::Judge &judge)
 	if (now)
 		setVerdict("Wrong", "b", describe(*now, tr_));
 	else
-		setVerdict("Watching", nullptr, time(judge.length()));
+		setVerdict("Watching", nullptr, stamp(judge.length()));
 }
 
 void Dock::end(const take::Judge &judge, const QString &file)
@@ -353,7 +353,7 @@ void Dock::end(const take::Judge &judge, const QString &file)
 	lanes_->setFindings(judge.findings(), judge.length());
 	list(judge);
 
-	const QString length = tr_("Length").replace(QStringLiteral("%1"), time(judge.length()));
+	const QString length = tr_("Length").replace(QStringLiteral("%1"), stamp(judge.length()));
 	switch (judge.verdict()) {
 	case Verdict::Good:
 		setVerdict("Good", "g", length);
