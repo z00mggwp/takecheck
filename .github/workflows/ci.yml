@@ -46,6 +46,8 @@ jobs:
           tar -C out -czf takecheck-linux.tar.gz takecheck
       - name: Record
         run: timeout 150 tests/obs.sh out/takecheck pictures
+      - name: Talk while muted
+        run: timeout 120 tests/obs.sh out/takecheck pictures/muted muted
       - uses: actions/upload-artifact@v4
         if: always()
         with:
