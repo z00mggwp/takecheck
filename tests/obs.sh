@@ -28,7 +28,9 @@ for i in $(seq 40); do grep -q "Recording Start" "$OUT/obs.log" && break; sleep 
 paplay --device=voice --raw --rate=48000 --channels=2 --format=s16le <(python3 -c "
 import math,struct,sys
 sys.stdout.buffer.write(b''.join(struct.pack('<hh',*(int(9000*math.sin(i/20)),)*2) for i in range(48000*12)))") &
-sleep 9
+sleep 7
+# Docks -> Take Check, which is the last one of the menu
+xdotool mousemove 146 35 click 1; sleep 0.7; xdotool key Up; sleep 0.3; import -window root "$OUT/obs-menu.png"; xdotool key Return; sleep 1
 import -window root "$OUT/obs-recording.png"
 sleep 36
 import -window root "$OUT/obs-silent.png"

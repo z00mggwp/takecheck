@@ -223,10 +223,6 @@ Dock::Dock(Translate tr, QWidget *parent) : QWidget(parent), tr_(std::move(tr))
 	layout->setSpacing(8);
 
 	verdict_ = new QLabel(this);
-	QFont big = font();
-	big.setPointSizeF(big.pointSizeF() * 1.9);
-	big.setBold(true);
-	verdict_->setFont(big);
 	verdict_->setWordWrap(true);
 	detail_ = new QLabel(this);
 	detail_->setWordWrap(true);
@@ -281,6 +277,10 @@ Dock::Dock(Translate tr, QWidget *parent) : QWidget(parent), tr_(std::move(tr))
 	copy_->hide();
 	lanes_->hide();
 	layout->addStretch(0);
+
+	setTabOrder(notify_, silence_);
+	setTabOrder(silence_, copy_);
+	setTabOrder(copy_, list_);
 }
 
 void Dock::setOptions(bool notify, int silence)
@@ -292,13 +292,11 @@ void Dock::setOptions(bool notify, int silence)
 
 void Dock::setVerdict(const char *key, const char *color, const QString &detail)
 {
-	QPalette colors = palette();
+	// The themes of OBS are style sheets, which win over fonts and palettes
+	QString style = QStringLiteral("font-size: 19pt; font-weight: 700;");
 	if (color)
-		colors.setColor(QPalette::WindowText, *color == 'b' ? bad(this) : good(this));
-	verdict_->setPalette(colors);
-	// The themes of OBS are style sheets, which win over palettes
-	verdict_->setStyleSheet(color ? QStringLiteral("color: %1;").arg(colors.color(QPalette::WindowText).name())
-				      : QString());
+		style += QStringLiteral("color: %1;").arg((*color == 'b' ? bad(this) : good(this)).name());
+	verdict_->setStyleSheet(style);
 	verdict_->setText(tr_(key));
 	detail_->setText(detail);
 }
@@ -309,7 +307,7 @@ void Dock::begin()
 	lanes_->clear();
 	lanes_->show();
 	list_->clear();
-	list_->show();
+	list_->hide();
 	copy_->hide();
 	setVerdict("Watching", nullptr, stamp(0));
 }
@@ -317,6 +315,7 @@ void Dock::begin()
 void Dock::list(const take::Judge &judge)
 {
 	const auto &findings = judge.findings();
+	list_->setVisible(!findings.empty());
 	for (int i = 0; i < static_cast<int>(findings.size()); ++i) {
 		const Finding &finding = findings[i];
 		const QString span = finding.open ? tr_("Since").replace(QStringLiteral("%1"), stamp(finding.from))
@@ -365,6 +364,5 @@ void Dock::end(const take::Judge &judge, const QString &file)
 		setVerdict("Spoiled", "b", length);
 		break;
 	}
-	list_->setVisible(!judge.findings().empty());
 	copy_->setVisible(!judge.findings().empty());
 }

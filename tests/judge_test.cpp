@@ -81,6 +81,17 @@ int main()
 		CHECK(near(judge.findings()[0].from, 31) && judge.findings()[0].to < 50);
 		CHECK(judge.verdict() == Verdict::Look);
 	}
+	{ // Long pauses while muted are still the same mistake
+		Judge judge;
+		run(judge, 0, 100, [](Reading &r) {
+			r.sounds[0].muted = true;
+			r.sounds[0].level = static_cast<int>(r.time) % 50 < 5 ? -20 : -70;
+		});
+		judge.finish(100);
+		CHECK(judge.findings().size() == 1);
+		CHECK(judge.findings()[0].kind == Kind::TalkingMuted);
+		CHECK(judge.verdict() == Verdict::Spoiled);
+	}
 	{ // Muted and quiet is meant so, until it takes long
 		Judge judge;
 		const auto muted = [](Reading &r) {

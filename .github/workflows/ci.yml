@@ -35,7 +35,7 @@ jobs:
         run: |
           sudo add-apt-repository --yes ppa:obsproject/obs-studio
           sudo apt-get install -yq --no-install-recommends obs-studio qt6-base-dev libsimde-dev libgles2-mesa-dev ninja-build \
-            xvfb openbox pulseaudio pulseaudio-utils imagemagick dbus libgl1-mesa-dri fonts-noto-core qt6-qpa-plugins
+            xvfb openbox pulseaudio pulseaudio-utils imagemagick xdotool dbus libgl1-mesa-dri fonts-noto-core qt6-qpa-plugins
       - name: Build
         run: |
           cmake --preset ubuntu-ci-x86_64 -DENABLE_CCACHE=OFF

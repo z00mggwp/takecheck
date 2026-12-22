@@ -48,13 +48,20 @@ std::vector<Finding> Judge::feed(const Reading &reading)
 	for (const Sound &sound : reading.sounds) {
 		const double heard = sound.muted ? kNothing : sound.level;
 
-		hold(Kind::Silent, sound.name, heard < kSilent, sound.microphone ? limits_.silence : std::max(kMusicSilence, limits_.silence), 0);
-		hold(Kind::Clipping, sound.name, heard >= kClipped, 1.5, 3);
+		bool talking = false;
 		if (sound.microphone) {
 			microphones_[sound.name] = true;
-			// Words have pauses between them
-			hold(Kind::TalkingMuted, sound.name, sound.muted && sound.level > kSpeech, 1.5, sound.muted ? 4 : 0);
+			// Words have pauses between them. Once it was told, it goes on until the microphone is back
+			const State &before = states_[{Kind::TalkingMuted, sound.name}];
+			const double grace = !sound.muted ? 0 : before.open >= 0 ? 1e9 : 4;
+			hold(Kind::TalkingMuted, sound.name, sound.muted && sound.level > kSpeech, 1.5, grace);
+			talking = before.open >= 0;
 		}
+
+		// Who talks while muted is told that, and not also that there is silence
+		hold(Kind::Silent, sound.name, heard < kSilent && !talking,
+		     sound.microphone ? limits_.silence : std::max(kMusicSilence, limits_.silence), 0);
+		hold(Kind::Clipping, sound.name, heard >= kClipped, 1.5, 3);
 	}
 
 	if (reading.picture.known) {
@@ -117,7 +124,7 @@ Verdict Judge::verdict() const
 	// With two microphones, one of them may be meant to be off
 	bool usable = microphones_.empty();
 	for (const auto &microphone : microphones_) {
-		if (total(Kind::Silent, microphone.first) <= time_ / 2)
+		if (total(Kind::Silent, microphone.first) + total(Kind::TalkingMuted, microphone.first) <= time_ / 2)
 			usable = true;
 	}
 	return usable ? Verdict::Look : Verdict::Spoiled;
