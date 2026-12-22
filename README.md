@@ -37,6 +37,8 @@ There is no build for macOS yet.
 
 ## What has been tested
 
+![The panel inside OBS 32 during such a test](docs/obs.png)
+
 The rules and the panel have tests of their own. On Linux, every change also records with the real OBS: with a sound that stops and a black picture, both have to be found at the right time. On Windows the plugin is built, but not started, by these tests. If something is odd there, please [open an issue](https://github.com/z00mggwp/takecheck/issues) with the log of OBS.
 
 ## Build it
