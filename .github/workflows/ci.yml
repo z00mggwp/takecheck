@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: judge and panel
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends qt6-base-dev fonts-noto-core
+      - run: cmake -S tests -B build_tests -DCMAKE_CXX_FLAGS="-Wall -Wextra -Werror -fsanitize=address,undefined" && cmake --build build_tests --parallel
+      - run: ctest --test-dir build_tests --output-on-failure
+        env:
+          ASAN_OPTIONS: detect_leaks=0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures
+          path: build_tests/pictures
+
+  linux:
+    name: Linux, with the real OBS
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install OBS
+        run: |
+          sudo add-apt-repository --yes ppa:obsproject/obs-studio
+          sudo apt-get install -yq --no-install-recommends obs-studio qt6-base-dev libsimde-dev libgles2-mesa-dev ninja-build \
+            xvfb openbox pulseaudio pulseaudio-utils imagemagick dbus libgl1-mesa-dri fonts-noto-core qt6-qpa-plugins
+      - name: Build
+        run: |
+          cmake --preset ubuntu-ci-x86_64 -DENABLE_CCACHE=OFF
+          cmake --build --preset ubuntu-ci-x86_64
+          mkdir -p out/takecheck/bin/64bit
+          cp build_x86_64/takecheck.so out/takecheck/bin/64bit/
+          cp -r data out/takecheck/
+          tar -C out -czf takecheck-linux.tar.gz takecheck
+      - name: Record
+        run: timeout 150 tests/obs.sh out/takecheck pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures-obs
+          path: pictures
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: takecheck-linux.tar.gz
+
+  windows:
+    name: Windows
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake --preset windows-ci-x64
+      - run: cmake --build --preset windows-x64 --config Release --parallel
+      - name: Pack
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out/takecheck/bin/64bit | Out-Null
+          Copy-Item build_x64/Release/takecheck.dll out/takecheck/bin/64bit/
+          Copy-Item -Recurse data out/takecheck/
+          Compress-Archive out/takecheck takecheck-windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: takecheck-windows.zip
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [tests, linux, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: '{linux,windows}'
+          merge-multiple: true
+          path: out
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd out && sha256sum * > SHA256SUMS
+          awk '/^## /{n++} n==1 && !/^## /' ../CHANGELOG.md > ../notes.md
+          gh release create "$GITHUB_REF_NAME" * --title "$GITHUB_REF_NAME" --notes-file ../notes.md
