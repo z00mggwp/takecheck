@@ -1,3 +1,5 @@
+> **Note:** This project is no longer actively developed. The code and releases stay available.
+
 # Take Check
 
 You record for an hour, stop, and find out that the microphone was muted. Take Check is a panel for OBS Studio that notices such things while you record, and tells you at the end whether the take can be used.
